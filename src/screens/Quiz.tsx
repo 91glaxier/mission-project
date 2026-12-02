@@ -24,17 +24,19 @@ interface QuizItem {
 }
 
 function buildQuiz(words: Vocab[]): QuizItem[] {
-    const items: QuizItem[] = [];
-    const rounds = [...words];
-    rounds.forEach((prompt) => {
-        const wrongPool = words.filter((w) => w.word !== prompt.word);
-        const wrong = [...wrongPool].sort(() => Math.random() - 0.5).slice(0, 3);
+    const items: QuizItem[] = words.map((prompt) => {
+        const wrong: Vocab[] = prompt.distractors
+            ? prompt.distractors.slice(0, 3).map((word) => ({ word, th: '', en: word }))
+            : [...words]
+                .filter((w) => w.word !== prompt.word)
+                .sort(() => Math.random() - 0.5)
+                .slice(0, 3);
         const options = [...wrong, prompt].sort(() => Math.random() - 0.5);
-        items.push({
+        return {
             prompt,
             options,
             answerIndex: options.indexOf(prompt),
-        });
+        };
     });
     return items.sort(() => Math.random() - 0.5);
 }
@@ -66,12 +68,16 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
 
     const item = quiz[index];
     const xpEarned = useMemo(() => correctCount * 10, [correctCount]);
+    // Reading a fill-in sentence aloud must not reveal the answer, so the blank is spoken.
+    const speakText = item.prompt.sentence
+        ? item.prompt.sentence.replace('___', 'blank')
+        : item.prompt.word;
 
     useEffect(() => {
         if (!finished) {
-            speak(item.prompt.word);
+            speak(speakText);
         }
-    }, [index, finished, item.prompt.word, speak]);
+    }, [finished, speak, speakText]);
 
     useEffect(() => {
         if (finished) return;
@@ -212,11 +218,30 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
                 <p className="text-sm font-bold text-slate-400 dark:text-slate-500">
                     {t.question} {index + 1} {t.questionOf} {quiz.length}
                 </p>
-                <div className="mt-4 flex items-center gap-3">
-                    <h1 className="text-3xl font-extrabold text-slate-800 dark:text-slate-100">{item.prompt.word}</h1>
+                <div className="mt-4 flex items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                        {item.prompt.sentence ? (
+                            <>
+                                <h1 className="text-2xl font-extrabold leading-snug text-slate-800 dark:text-slate-100">
+                                    {item.prompt.sentence.split('___').map((part, i, parts) => (
+                                        <span key={i}>
+                                            {part}
+                                            {i < parts.length - 1 && (
+                                                <span className="mx-1 inline-block w-20 border-b-[3px] border-sky-400 align-middle">
+                                                    &nbsp;
+                                                </span>
+                                            )}
+                                        </span>
+                                    ))}
+                                </h1>
+                            </>
+                        ) : (
+                            <h1 className="text-3xl font-extrabold text-slate-800 dark:text-slate-100">{item.prompt.word}</h1>
+                        )}
+                    </div>
                     <AnimateIcon>
                         <button
-                            onClick={() => speak(item.prompt.word)}
+                            onClick={() => speak(speakText)}
                             className="p-2 rounded-xl bg-sky-50 text-sky-500 hover:bg-sky-100 transition-colors dark:bg-slate-800 dark:text-sky-400 dark:hover:bg-slate-700"
                             aria-label={t.listen}
                         >
@@ -224,7 +249,9 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
                         </button>
                     </AnimateIcon>
                 </div>
-                <p className="mt-2 text-slate-500 font-medium dark:text-slate-400">{t.chooseAnswer}</p>
+                <p className="mt-2 text-slate-500 font-medium dark:text-slate-400">
+                    {item.prompt.sentence ? t.fillBlankHint : t.chooseAnswer}
+                </p>
                 <p className="mt-1 hidden text-xs font-semibold text-slate-400 sm:block dark:text-slate-500">
                     {t.doubleClickHint}
                 </p>
@@ -266,8 +293,8 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
                                 className={`flex select-none items-center justify-between rounded-2xl border-2 px-5 py-4 text-left font-semibold text-slate-700 transition-colors dark:text-slate-200 ${style}`}
                             >
                                 <span>
-                                    {opt.th}
-                                    {lang === 'en' && <span className="block text-sm text-slate-400 font-normal dark:text-slate-500">{opt.word}</span>}
+                                    {item.prompt.sentence ? opt.word : opt.th || opt.word}
+                                    {!item.prompt.sentence && lang === 'en' && opt.th && <span className="block text-sm text-slate-400 font-normal dark:text-slate-500">{opt.word}</span>}
                                 </span>
                                 {answered && i === item.answerIndex && <CheckCircle2 className="w-5 h-5 text-emerald-500" />}
                                 {answered && i === selected && i !== item.answerIndex && <XCircle className="w-5 h-5 text-rose-500" />}

@@ -2,6 +2,10 @@ export interface Vocab {
     word: string;
     th: string;
     en: string;
+    /** Grammar fill-in prompt: the sentence where `___` marks the blank. */
+    sentence?: string;
+    /** Grammar fill-in: three wrong words offered next to the answer. */
+    distractors?: string[];
 }
 
 export type LessonLevel = 'basic' | 'advanced';
@@ -18,6 +22,15 @@ const v = (word: string, th: string, en?: string): Vocab => ({
     word,
     th,
     en: en ?? word,
+});
+
+// Grammar fill-in item: `answer` fills the `___` blank in `sentence`.
+const g = (answer: string, th: string, sentence: string, distractors: string[]): Vocab => ({
+    word: answer,
+    th,
+    en: sentence.replace('___', answer),
+    sentence,
+    distractors,
 });
 
 // Lesson IDs stay stable so saved client progress remains attached. The Home
@@ -921,6 +934,64 @@ export const lessons: Lesson[] = [
             v('Reforestation', 'การฟื้นฟูป่า'),
             v('Resilience', 'ความสามารถในการฟื้นตัว'),
             v('Emission target', 'เป้าหมายการลดการปล่อยก๊าซ'),
+        ],
+    },
+    {
+        id: 50,
+        icon: 'graduation-cap',
+        color: 'bg-cyan-500',
+        level: 'advanced',
+        words: [
+            g('goes', 'เธอไปโรงเรียนทุกวัน', 'She ___ to school every day.', ['go', 'going', 'gone']),
+            g('am', 'ฉันเป็นนักเรียน', 'I ___ a student.', ['is', 'are', 'be']),
+            g('are', 'พวกเขากำลังเล่นฟุตบอลอยู่ตอนนี้', 'They ___ playing football now.', ['is', 'am', 'be']),
+            g('did', 'เขาทำการบ้านเมื่อวานนี้', 'He ___ his homework yesterday.', ['do', 'does', 'done']),
+            g('are', 'มีหนังสือหลายเล่มอยู่บนโต๊ะ', 'There ___ many books on the table.', ['is', 'was', 'be']),
+            g('an', 'นี่คือแอปเปิลหนึ่งลูก', 'This is ___ apple.', ['a', 'the', 'some']),
+            g('since', 'ฉันอาศัยอยู่ที่นี่ตั้งแต่ปี 2015', 'I have lived here ___ 2015.', ['for', 'from', 'in']),
+            g('than', 'เธอสูงกว่าพี่ชายของเธอ', 'She is taller ___ her brother.', ['then', 'that', 'as']),
+            g('rains', 'ถ้าพรุ่งนี้ฝนตก เราจะอยู่บ้าน', 'If it ___ tomorrow, we will stay home.', ['rain', 'rained', 'raining']),
+            g('was watching', 'น้องสาวของฉันกำลังดูทีวีตอนที่ฉันกลับบ้าน', 'My sister ___ TV when I came home.', ['watches', 'watched', 'is watching']),
+            g('already', 'เขาทำงานของเขาเสร็จแล้ว', 'He has ___ finished his work.', ['yet', 'ever', 'never']),
+            g('must', 'คุณต้องไม่สูบบุหรี่ที่นี่', 'You ___ not smoke here.', ['are', 'do', 'have']),
+            g('of', 'เธอกลัวแมงมุม', 'She is afraid ___ spiders.', ['from', 'with', 'at']),
+            g('in', 'เธอสนใจศิลปะ', 'She is interested ___ art.', ['on', 'at', 'for']),
+            g('is', 'หนังสืออยู่บนโต๊ะ', 'The book ___ on the desk.', ['are', 'am', 'be']),
+            g('have', 'เรากินข้าวเย็นตอน 7 โมงทุกวัน', 'We ___ dinner at 7 p.m. every day.', ['has', 'having', 'had']),
+            g('like', 'เขาไม่ชอบกาแฟ', "He doesn't ___ coffee.", ['likes', 'liked', 'liking']),
+            g('Have', 'คุณเคยไปญี่ปุ่นไหม', '___ you ever been to Japan?', ['Has', 'Do', 'Did']),
+            g('is', 'ไม่มีคำตอบไหนถูกเลย', 'Neither of the answers ___ correct.', ['are', 'be', 'were']),
+            g('better', 'เธอร้องเพลงได้ดีกว่าน้องสาวของเธอ', 'She sings ___ than her sister.', ['good', 'well', 'best']),
+            g('have lost', "ฉันทำกุญแจหาย ฉันจึงเปิดประตูไม่ได้", "I ___ my keys, so I can't open the door.", ['lost', 'lose', 'losing']),
+            g('who', 'นี่คือผู้ชายที่ช่วยฉัน', 'This is the man ___ helped me.', ['which', 'whose', 'whom']),
+            g('that', 'รถที่ถูกขโมยไปถูกพบแล้ว', 'The car ___ was stolen has been found.', ['who', 'whose', 'whom']),
+            g('to', 'เขาเคยชินกับการตื่นเช้า', 'He is used ___ getting up early.', ['for', 'at', 'with']),
+            g('take', 'เราพักกันสักหน่อยเถอะ', "Let's ___ a break.", ['takes', 'taking', 'took']),
+            g('were', 'ฉันอยากสูงกว่านี้', 'I wish I ___ taller.', ['am', 'is', 'be']),
+            g('lived', 'เธอถามฉันว่าฉันอาศัยอยู่ที่ไหน', 'She asked me where I ___.', ['live', 'lives', 'living']),
+            g('best', "นี่คือหนังที่ดีที่สุดที่ฉันเคยดู", "It's the ___ film I've ever seen.", ['better', 'good', 'well']),
+            g('an', 'เขาเป็นคนซื่อสัตย์', 'He is ___ honest man.', ['a', 'the', 'some']),
+            g('off', 'กรุณาปิดไฟก่อนออกไป', 'Please turn ___ the light before you leave.', ['on', 'up', 'in']),
+            g('for', 'พวกเขาแต่งงานกันมาสิบปีแล้ว', 'They have been married ___ ten years.', ['since', 'from', 'during']),
+            g('stay', 'คืนนี้ฉันอยากอยู่บ้านมากกว่า', "I'd rather ___ at home tonight.", ['staying', 'to stay', 'stayed']),
+            g('starts', 'การประชุมเริ่มตอน 9 โมงเช้าพรุ่งนี้', 'The meeting ___ at 9 a.m. tomorrow.', ['start', 'starting', 'started']),
+            g('any', 'ไม่มีนมเหลือแล้ว', "There isn't ___ milk left.", ['some', 'many', 'a']),
+            g('has lived', 'เขาอาศัยอยู่ในกรุงเทพฯ ตั้งแต่ปี 2020', 'He ___ in Bangkok since 2020.', ['lived', 'lives', 'living']),
+            g('tell', 'เธอทำให้ฉันต้องบอกความจริง', 'She made me ___ the truth.', ['to tell', 'telling', 'told']),
+            g('were', 'ถ้าฉันเป็นคุณ ฉันจะขอโทษ', 'If I ___ you, I would apologize.', ['am', 'is', 'be']),
+            g('at', 'เขาไปถึงสนามบินตอนเที่ยง', 'He arrived ___ the airport at noon.', ['in', 'on', 'to']),
+            g('fixed', 'พี่ชายของฉันซ่อมจักรยานเมื่อสัปดาห์ที่แล้ว', 'My brother ___ his bike last week.', ['fix', 'fixes', 'fixing']),
+            g('was', 'ทุกคนมีความสุขในงานปาร์ตี้', 'Everyone ___ happy at the party.', ['were', 'are', 'be']),
+            g('at', 'เธอเก่งคณิตศาสตร์', 'She is good ___ math.', ['in', 'on', 'for']),
+            g('hearing', 'ฉันรอฟังข่าวจากคุณอยู่', 'I am looking forward to ___ from you.', ['hear', 'heard', 'hears']),
+            g('Does', 'เขาเรียนภาษาอังกฤษทุกวันหรือ', '___ he study English every day?', ['Do', 'Is', 'Are']),
+            g('was watched', 'หนังเรื่องนี้มีคนดูหลายล้านคน', 'The film ___ by millions of people.', ['watched', 'watches', 'is watching']),
+            g('not to be', 'เขาบอกฉันว่าอย่ามาสาย', 'He told me ___ late.', ['to not be', "don't be", 'not be']),
+            g('easier', 'นี่ง่ายกว่าที่ฉันคิดไว้', 'This is ___ than I expected.', ['easy', 'easiest', 'more easy']),
+            g('for', 'เธอทำงานที่นี่มาสองปีแล้ว', 'She has been working here ___ two years.', ['since', 'during', 'from']),
+            g('whether', 'ฉันไม่รู้ว่าเขาจะมาหรือไม่', "I don't know ___ he will come.", ['that', 'what', 'which']),
+            g('whose', 'เขาคือเด็กผู้ชายที่กระเป๋าถูกขโมย', 'He is the boy ___ bag was stolen.', ['who', 'which', 'whom']),
+            g('had started', 'ตอนที่เราไปถึง หนังเริ่มไปแล้ว', 'By the time we arrived, the film ___.', ['has started', 'started', 'starts']),
         ],
     },
 ];

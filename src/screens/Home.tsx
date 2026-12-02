@@ -22,6 +22,7 @@ import {
     Play,
     Info,
     Check,
+    X,
     Shirt,
     Zap,
     Clock,
@@ -126,6 +127,7 @@ export default function Home({ onStartLesson }: HomeProps) {
     const [lessonProgress, setLessonProgress] = useState<LessonProgressRow[]>([]);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [creditsOpen, setCreditsOpen] = useState(false);
+    const [tipsOpen, setTipsOpen] = useState(false);
     const [detailLesson, setDetailLesson] = useState<Lesson | null>(null);
     const [secretOpen, setSecretOpen] = useState(false);
     const secretIndex = useRef(0);
@@ -147,9 +149,18 @@ export default function Home({ onStartLesson }: HomeProps) {
     }, []);
 
     useEffect(() => {
+        if (!tipsOpen) return;
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setTipsOpen(false);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [tipsOpen]);
+
+    useEffect(() => {
         secretIndex.current = 0;
         secretLastKeyAt.current = 0;
-        if (settingsOpen || creditsOpen || detailLesson || secretOpen) return;
+        if (settingsOpen || creditsOpen || tipsOpen || detailLesson || secretOpen) return;
 
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
@@ -190,7 +201,7 @@ export default function Home({ onStartLesson }: HomeProps) {
 
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [creditsOpen, detailLesson, secretOpen, settingsOpen]);
+    }, [creditsOpen, detailLesson, secretOpen, settingsOpen, tipsOpen]);
 
     const today = new Date().toISOString().slice(0, 10);
     const playedToday = progress?.last_played === today;
@@ -371,6 +382,15 @@ export default function Home({ onStartLesson }: HomeProps) {
                             className="flex items-center justify-center rounded-xl border-2 border-slate-200 p-2 text-slate-600 transition-colors hover:border-sky-400 hover:text-sky-600 dark:border-slate-700 dark:text-slate-300 dark:hover:border-sky-400 dark:hover:text-sky-300"
                         >
                             <Award className="w-4 h-4" />
+                        </button>
+                        <button
+                            onClick={() => setTipsOpen(true)}
+                            aria-label={t.tips}
+                            title={t.tips}
+                            className="flex items-center gap-1.5 rounded-xl border-2 border-slate-200 px-2 py-1.5 text-sm font-semibold text-slate-600 transition-colors hover:border-sky-400 hover:text-sky-600 dark:border-slate-700 dark:text-slate-300 dark:hover:border-sky-400 dark:hover:text-sky-300"
+                        >
+                            <Info className="h-4 w-4" />
+                            {t.tips}
                         </button>
                         <AnimateIcon>
                             <button
@@ -593,6 +613,52 @@ export default function Home({ onStartLesson }: HomeProps) {
             </AnimatePresence>
             <AnimatePresence>
                 {creditsOpen && <CreditModal onClose={() => setCreditsOpen(false)} />}
+            </AnimatePresence>
+            <AnimatePresence>
+                {tipsOpen && (
+                    <motion.div
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+                        onClick={() => setTipsOpen(false)}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.18 }}
+                    >
+                        <motion.div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label={t.tips}
+                            className="w-full max-w-3xl overflow-hidden rounded-3xl border-2 border-slate-100 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-800"
+                            onClick={(event) => event.stopPropagation()}
+                            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.97, y: 8 }}
+                            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+                        >
+                            <div className="flex items-center justify-between p-4">
+                                <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-800 dark:text-slate-100">
+                                    <Info className="h-5 w-5 text-sky-500" />
+                                    {t.tips}
+                                </h2>
+                                <button
+                                    type="button"
+                                    onClick={() => setTipsOpen(false)}
+                                    aria-label={t.close}
+                                    className="rounded-xl p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                                >
+                                    <X className="h-5 w-5" />
+                                </button>
+                            </div>
+                            <video
+                                className="aspect-video w-full bg-black"
+                                src="/Rickroll.mp4"
+                                controls
+                                autoPlay
+                                playsInline
+                            />
+                        </motion.div>
+                    </motion.div>
+                )}
             </AnimatePresence>
             <AnimatePresence>
                 {detailLesson && (
