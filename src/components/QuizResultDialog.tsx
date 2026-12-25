@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
-import { Clock, HeartCrack, Home, RotateCcw, Star, Trophy, X } from 'lucide-react';
+import { Clock, HeartCrack, Home, RotateCcw, Star, Trophy, X } from '@/components/icons';
 import { useLang } from '@/context/LangContext';
 import { SlidingNumber } from '@/components/animate-ui/sliding-number';
 import { formatDuration } from '@/lib/time';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface QuizResultDialogProps {
     lessonTitle: string;
@@ -31,6 +32,8 @@ export default function QuizResultDialog({
     onRetry,
 }: QuizResultDialogProps) {
     const { t } = useLang();
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useFocusTrap(dialogRef);
     const passed = hearts > 0;
     const accuracy = total > 0 ? Math.round((correctCount / total) * 100) : 0;
     const stars = !passed ? 0 : accuracy >= 90 ? 3 : accuracy >= 60 ? 2 : accuracy > 0 ? 1 : 0;
@@ -57,6 +60,8 @@ export default function QuizResultDialog({
             transition={{ duration: 0.2 }}
         >
             <motion.div
+                ref={dialogRef}
+                tabIndex={-1}
                 role="alertdialog"
                 aria-modal="true"
                 aria-labelledby="quiz-result-title"
@@ -190,7 +195,6 @@ export default function QuizResultDialog({
                         <motion.button
                             autoFocus
                             onClick={onExit}
-                            whileHover={{ scale: 1.02 }}
                             whileTap={{ scale: 0.98 }}
                             className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-sky-500 py-3 font-bold text-white shadow-lg shadow-emerald-500/20 transition-colors hover:from-emerald-600 hover:to-sky-600"
                         >

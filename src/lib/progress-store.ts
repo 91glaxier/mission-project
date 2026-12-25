@@ -95,14 +95,22 @@ function normalizeLessonRows(value: unknown): LessonProgressRow[] {
     return [...rows.values()].sort((a, b) => a.lesson_id - b.lesson_id);
 }
 
+/** Local calendar date as YYYY-MM-DD, so the day changes at local midnight. */
+export function localDateISO(date: Date = new Date()): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
 function todayISO(): string {
-    return new Date().toISOString().slice(0, 10);
+    return localDateISO();
 }
 
 function yesterdayISO(): string {
     const date = new Date();
     date.setDate(date.getDate() - 1);
-    return date.toISOString().slice(0, 10);
+    return localDateISO(date);
 }
 
 export async function fetchProgress(): Promise<PlayerProgress> {
@@ -157,10 +165,11 @@ export async function saveLessonResult(
     const clampedCorrect = Math.max(0, Math.min(correct, total));
     const bestCorrect = Math.max(previous?.best_correct ?? 0, clampedCorrect);
     const previousTime = previous?.best_time_seconds ?? null;
+    const elapsed = Math.max(1, Math.floor(elapsedSeconds));
     const bestTime = finished
         ? previousTime && previousTime > 0
-            ? Math.min(previousTime, Math.max(0, Math.floor(elapsedSeconds)))
-            : Math.max(0, Math.floor(elapsedSeconds))
+            ? Math.min(previousTime, elapsed)
+            : elapsed
         : previousTime;
 
     const nextRow: LessonProgressRow = {

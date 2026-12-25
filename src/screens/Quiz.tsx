@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { X, Heart, CheckCircle2, XCircle, Flame, Clock } from 'lucide-react';
+import { X, Heart, CheckCircle2, XCircle, Flame, Clock, Keyboard } from '@/components/icons';
 import { useLang } from '@/context/LangContext';
 import { useVoice } from '@/context/VoiceContext';
-import { lessons, type Vocab } from '@/lib/lessons';
+import { lessons, lessonTitle, type Vocab } from '@/lib/lessons';
 import { completeLesson, loseHeart, fetchProgress, saveLessonResult } from '@/lib/progress-store';
 import { playCorrect, playWrong, playFanfare, playAce } from '@/lib/sounds';
 import { formatDuration } from '@/lib/time';
@@ -23,29 +23,35 @@ interface QuizItem {
     answerIndex: number;
 }
 
+function shuffle<T>(items: T[]): T[] {
+    const result = [...items];
+    for (let i = result.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
+}
+
 function buildQuiz(words: Vocab[]): QuizItem[] {
     const items: QuizItem[] = words.map((prompt) => {
         const wrong: Vocab[] = prompt.distractors
             ? prompt.distractors.slice(0, 3).map((word) => ({ word, th: '', en: word }))
-            : [...words]
-                .filter((w) => w.word !== prompt.word)
-                .sort(() => Math.random() - 0.5)
-                .slice(0, 3);
-        const options = [...wrong, prompt].sort(() => Math.random() - 0.5);
+            : shuffle(words.filter((w) => w.word !== prompt.word)).slice(0, 3);
+        const options = shuffle([...wrong, prompt]);
         return {
             prompt,
             options,
             answerIndex: options.indexOf(prompt),
         };
     });
-    return items.sort(() => Math.random() - 0.5);
+    return shuffle(items);
 }
 
 export default function Quiz({ lessonId, onExit }: QuizProps) {
     const { t, lang } = useLang();
     const { speak } = useVoice();
     const lesson = lessons[lessonId];
-    const [quiz] = useState(() => buildQuiz(lesson.words));
+    const [quiz, setQuiz] = useState(() => buildQuiz(lesson.words));
     const [index, setIndex] = useState(0);
     const [selected, setSelected] = useState<number | null>(null);
     const [answered, setAnswered] = useState(false);
@@ -59,8 +65,9 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
     const [autoAdvance, setAutoAdvance] = useState(false);
     const continueRef = useRef<() => Promise<void>>(async () => { });
+    const checkRef = useRef<() => Promise<void>>(async () => { });
 
-    useMemo(() => {
+    useEffect(() => {
         fetchProgress()
             .then((p) => setStreak(p.streak))
             .catch(() => { });
@@ -154,7 +161,48 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
 
     useEffect(() => {
         continueRef.current = handleContinue;
+        checkRef.current = () => handleCheck();
     });
+
+    // Keyboard shortcuts: 1-4 pick an answer, Enter checks or moves on.
+    useEffect(() => {
+        if (finished) return;
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+            const target = event.target as HTMLElement | null;
+            if (
+                target &&
+                (target.tagName === 'INPUT' ||
+                    target.tagName === 'TEXTAREA' ||
+                    target.tagName === 'SELECT' ||
+                    target.isContentEditable)
+            ) {
+                return;
+            }
+
+            if (event.key >= '1' && event.key <= '4') {
+                if (answered) return;
+                const choice = Number(event.key) - 1;
+                if (choice < item.options.length) {
+                    event.preventDefault();
+                    setSelected(choice);
+                }
+                return;
+            }
+
+            if (event.key === 'Enter') {
+                if (target && (target.tagName === 'BUTTON' || target.tagName === 'A')) return;
+                event.preventDefault();
+                if (answered) {
+                    void continueRef.current();
+                } else {
+                    void checkRef.current();
+                }
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [answered, finished, item]);
 
     useEffect(() => {
         if (!answered || !autoAdvance) return;
@@ -165,6 +213,24 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
         return () => window.clearTimeout(timer);
     }, [answered, autoAdvance]);
 
+    const handleRetry = () => {
+        setQuiz(buildQuiz(lesson.words));
+        setIndex(0);
+        setSelected(null);
+        setAnswered(false);
+        setCorrectCount(0);
+        setHearts(5);
+        setFinished(false);
+        setResultMsg(null);
+        setCombo(0);
+        setCelebrate(0);
+        setElapsedSeconds(0);
+        setAutoAdvance(false);
+        fetchProgress()
+            .then((p) => setStreak(p.streak))
+            .catch(() => { });
+    };
+
     const perfect = correctCount === quiz.length;
 
     return (
@@ -173,12 +239,19 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
                 className={`flex flex-1 flex-col transition-[filter] duration-300 ${finished ? 'pointer-events-none select-none blur-sm' : ''}`}
                 aria-hidden={finished}
             >
-            <header className="px-4 pt-4">
-                <div className="max-w-2xl mx-auto flex items-center gap-3">
-                    <button onClick={onExit} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300" aria-label="close">
-                        <X className="w-6 h-6" />
+            <header className="sticky top-0 z-10 border-b border-slate-100 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
+                <div className="max-w-2xl mx-auto flex items-center gap-2.5 px-4 py-3">
+                    <button
+                        onClick={onExit}
+                        className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                        aria-label={t.exitLesson}
+                    >
+                        <X className="h-5 w-5" />
                     </button>
-                    <div className="flex-1 h-4 rounded-full bg-slate-100 overflow-hidden dark:bg-slate-700">
+                    <span className="shrink-0 text-sm font-extrabold tabular-nums text-slate-700 dark:text-slate-200">
+                        {index + 1} / {quiz.length}
+                    </span>
+                    <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
                         <motion.div
                             className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-sky-400"
                             initial={{ width: 0 }}
@@ -187,10 +260,10 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
                         />
                     </div>
                     <div
-                        className="flex shrink-0 items-center gap-1 text-sm font-bold tabular-nums text-slate-400 dark:text-slate-500"
+                        className="flex shrink-0 items-center gap-1 text-xs font-bold tabular-nums text-slate-500 dark:text-slate-400"
                         title={t.time}
                     >
-                        <Clock className="h-4 w-4" />
+                        <Clock className="h-3.5 w-3.5" />
                         {formatDuration(elapsedSeconds)}
                     </div>
                     <motion.div
@@ -198,23 +271,22 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
                         initial={{ scale: 1.3 }}
                         animate={{ scale: 1 }}
                         transition={{ type: 'spring', stiffness: 500, damping: 18 }}
-                        className="flex items-center gap-1 text-rose-500 font-bold"
+                        className="flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2 py-1 text-sm font-bold text-rose-600 dark:bg-rose-500/10 dark:text-rose-300"
+                        title={t.hearts}
                     >
-                        <Heart className="w-5 h-5 fill-rose-500" />
+                        <Heart className="h-4 w-4 fill-rose-500 text-rose-500" />
                         {hearts}
                     </motion.div>
                 </div>
             </header>
 
-            <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-8">
-                <AnimatePresence mode="wait" initial={false}>
-                    <motion.div
-                        key={index}
-                        initial={{ opacity: 0, x: 24 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: -24 }}
-                        transition={{ duration: 0.22, ease: 'easeOut' }}
-                    >
+            <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-6">
+                <motion.div
+                    key={index}
+                    initial={{ opacity: 0, x: 24 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.22, ease: 'easeOut' }}
+                >
                 <p className="text-sm font-bold text-slate-400 dark:text-slate-500">
                     {t.question} {index + 1} {t.questionOf} {quiz.length}
                 </p>
@@ -252,8 +324,9 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
                 <p className="mt-2 text-slate-500 font-medium dark:text-slate-400">
                     {item.prompt.sentence ? t.fillBlankHint : t.chooseAnswer}
                 </p>
-                <p className="mt-1 hidden text-xs font-semibold text-slate-400 sm:block dark:text-slate-500">
-                    {t.doubleClickHint}
+                <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-slate-400 dark:text-slate-500">
+                    <Keyboard className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
+                    {t.keyboardHint}
                 </p>
 
                 <div className="mt-6 grid gap-3">
@@ -270,7 +343,9 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
                         return (
                             <motion.button
                                 key={i}
+                                type="button"
                                 disabled={answered}
+                                aria-pressed={selected === i}
                                 onClick={() => setSelected(i)}
                                 onDoubleClick={() => {
                                     if (answered) return;
@@ -290,20 +365,27 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
                                         : { duration: 0.2, delay: 0.05 + i * 0.05 }
                                 }
                                 whileTap={answered ? undefined : { scale: 0.98 }}
-                                className={`flex select-none items-center justify-between rounded-2xl border-2 px-5 py-4 text-left font-semibold text-slate-700 transition-colors dark:text-slate-200 ${style}`}
+                                className={`flex min-h-[56px] select-none items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3.5 text-left font-semibold text-slate-700 transition-colors dark:text-slate-200 ${style}`}
                             >
-                                <span>
-                                    {item.prompt.sentence ? opt.word : opt.th || opt.word}
-                                    {!item.prompt.sentence && lang === 'en' && opt.th && <span className="block text-sm text-slate-400 font-normal dark:text-slate-500">{opt.word}</span>}
+                                <span className="flex min-w-0 items-center gap-3">
+                                    <kbd className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-xs font-extrabold tabular-nums ${selected === i
+                                        ? 'border-sky-300 bg-white/70 text-sky-600 dark:border-sky-500/50 dark:bg-slate-900/40 dark:text-sky-300'
+                                        : 'border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-600 dark:bg-slate-900/40 dark:text-slate-400'
+                                        }`}>
+                                        {i + 1}
+                                    </kbd>
+                                    <span className="min-w-0">
+                                        {item.prompt.sentence ? opt.word : opt.th || opt.word}
+                                        {!item.prompt.sentence && lang === 'en' && opt.th && <span className="block text-sm text-slate-400 font-normal dark:text-slate-500">{opt.word}</span>}
+                                    </span>
                                 </span>
-                                {answered && i === item.answerIndex && <CheckCircle2 className="w-5 h-5 text-emerald-500" />}
-                                {answered && i === selected && i !== item.answerIndex && <XCircle className="w-5 h-5 text-rose-500" />}
+                                {answered && i === item.answerIndex && <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />}
+                                {answered && i === selected && i !== item.answerIndex && <XCircle className="h-5 w-5 shrink-0 text-rose-500" />}
                             </motion.button>
                         );
                     })}
                 </div>
-                    </motion.div>
-                </AnimatePresence>
+                </motion.div>
             </main>
 
             <footer className="border-t-2 border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
@@ -311,6 +393,8 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
                     <AnimatePresence initial={false}>
                         {answered && (
                             <motion.div
+                                role="status"
+                                aria-live="polite"
                                 initial={{ opacity: 0, y: 8 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={{ opacity: 0, y: -8 }}
@@ -322,7 +406,7 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
                             >
                             {selected === item.answerIndex ? (
                                 <>
-                                    <Flame className="w-5 h-5 text-orange-500" />
+                                    <Flame className="w-5 h-5 shrink-0 text-orange-500" />
                                     {t.correct}
                                     {combo >= 2 && (
                                         <span className="ml-auto rounded-full bg-orange-100 text-orange-600 px-2.5 py-0.5 text-sm animate-pop dark:bg-orange-500/15 dark:text-orange-300">
@@ -331,7 +415,16 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
                                     )}
                                 </>
                             ) : (
-                                `${t.wrong} "${item.prompt.word}"`
+                                <span className="min-w-0">
+                                    {t.wrong}{' '}
+                                    <span className="font-extrabold">
+                                        {item.prompt.sentence
+                                            ? item.options[item.answerIndex].word
+                                            : lang === 'en'
+                                                ? `${item.options[item.answerIndex].th} (${item.options[item.answerIndex].word})`
+                                                : item.options[item.answerIndex].th || item.options[item.answerIndex].word}
+                                    </span>
+                                </span>
                             )}
                             </motion.div>
                         )}
@@ -345,7 +438,7 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
                             }
                         }}
                         disabled={!answered && selected === null}
-                        className={`w-full rounded-2xl py-3.5 font-bold text-white transition-colors ${(!answered && selected === null)
+                        className={`min-h-[52px] w-full rounded-2xl py-3.5 font-bold text-white transition-colors ${(!answered && selected === null)
                                 ? 'bg-slate-200 text-slate-400 cursor-not-allowed dark:bg-slate-700 dark:text-slate-500'
                                 : answered
                                     ? 'bg-emerald-500 hover:bg-emerald-600'
@@ -365,7 +458,7 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
             <AnimatePresence>
                 {finished && (
                     <QuizResultDialog
-                        lessonTitle={t.units[lessonId].title}
+                        lessonTitle={lessonTitle(t, lesson)}
                         hearts={hearts}
                         correctCount={correctCount}
                         total={quiz.length}
@@ -374,7 +467,7 @@ export default function Quiz({ lessonId, onExit }: QuizProps) {
                         elapsedSeconds={elapsedSeconds}
                         resultMsg={resultMsg}
                         onExit={onExit}
-                        onRetry={() => window.location.reload()}
+                        onRetry={handleRetry}
                     />
                 )}
             </AnimatePresence>

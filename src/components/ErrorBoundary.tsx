@@ -28,6 +28,9 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
                         <p className="mt-2 text-sm text-slate-500 font-medium dark:text-slate-400">
                             หน้าเว็บทำงานผิดพลาด กรุณาลองโหลดใหม่อีกครั้ง
                         </p>
+                        <p className="mt-1 text-sm text-slate-500 font-medium dark:text-slate-400">
+                            Something went wrong. Please reload the page.
+                        </p>
                         <pre className="mt-4 max-h-40 overflow-auto rounded-xl bg-rose-50 p-3 text-left text-xs text-rose-700 whitespace-pre-wrap dark:bg-rose-500/10 dark:text-rose-300">
                             {this.state.error.message}
                         </pre>
@@ -35,7 +38,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
                             onClick={() => window.location.reload()}
                             className="mt-6 w-full rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 transition-colors"
                         >
-                            โหลดหน้าใหม่
+                            โหลดหน้าใหม่ / Reload
                         </button>
                     </div>
                 </div>

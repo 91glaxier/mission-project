@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
-import { Sparkles, X } from 'lucide-react';
+import { Sparkles, X } from '@/components/icons';
 import { useLang } from '@/context/LangContext';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 const CODE = ['↑', '↑', '↓', '↓', '←', '→', 'B', 'A'];
 
@@ -11,6 +12,8 @@ interface SecretDialogProps {
 
 export default function SecretDialog({ onClose }: SecretDialogProps) {
     const { t } = useLang();
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useFocusTrap(dialogRef);
 
     useEffect(() => {
         let audio: HTMLAudioElement | null = null;
@@ -49,6 +52,8 @@ export default function SecretDialog({ onClose }: SecretDialogProps) {
             transition={{ duration: 0.18 }}
         >
             <motion.div
+                ref={dialogRef}
+                tabIndex={-1}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="secret-title"

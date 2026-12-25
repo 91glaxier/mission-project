@@ -1,11 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
-import { BookOpen, Brain, CheckCircle2, Clock, Play, X } from 'lucide-react';
+import { BookOpen, Brain, CheckCircle2, Clock, PenTool, Play, X } from '@/components/icons';
 import { useLang } from '@/context/LangContext';
 import { SlidingNumber } from '@/components/animate-ui/sliding-number';
 import { formatDuration } from '@/lib/time';
-import type { Lesson } from '@/lib/lessons';
+import { lessonTitle, type Lesson } from '@/lib/lessons';
 import type { LessonProgressRow } from '@/lib/progress-store';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface LessonDetailDialogProps {
     lesson: Lesson;
@@ -21,13 +22,15 @@ export default function LessonDetailDialog({
     onStart,
 }: LessonDetailDialogProps) {
     const { t } = useLang();
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useFocusTrap(dialogRef);
     const totalPoints = lesson.words.length * 10;
     const bestCorrect = progress?.best_correct ?? 0;
     const points = Math.min(totalPoints, bestCorrect * 10);
     const pct = Math.round((points / totalPoints) * 100);
     const completed = progress?.completed ?? false;
     const bestTime = progress?.best_time_seconds ?? null;
-    const LevelIcon = lesson.level === 'advanced' ? Brain : BookOpen;
+    const LevelIcon = lesson.level === 'advanced' ? Brain : lesson.level === 'grammar' ? PenTool : BookOpen;
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
@@ -52,6 +55,8 @@ export default function LessonDetailDialog({
             transition={{ duration: 0.18 }}
         >
             <motion.div
+                ref={dialogRef}
+                tabIndex={-1}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="lesson-detail-title"
@@ -82,7 +87,7 @@ export default function LessonDetailDialog({
                             id="lesson-detail-title"
                             className="mt-0.5 text-xl font-extrabold leading-snug text-slate-800 dark:text-slate-100"
                         >
-                            {t.units[lesson.id].title}
+                            {lessonTitle(t, lesson)}
                         </h2>
                         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                             {t.units[lesson.id].desc}

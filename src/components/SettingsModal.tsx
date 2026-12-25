@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
-import { Check, Moon, Settings, Sun, Volume2, X } from 'lucide-react';
+import { Check, Moon, Settings, Sun, Volume2, X } from '@/components/icons';
 import { useLang } from '@/context/LangContext';
 import { useTheme, type Theme } from '@/context/ThemeContext';
 import { useVoice, type TtsVoice } from '@/context/VoiceContext';
 import type { Lang } from '@/lib/i18n';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface SettingsModalProps {
     onClose: () => void;
@@ -14,6 +15,8 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
     const { t, lang, setLang } = useLang();
     const { theme, setTheme } = useTheme();
     const { voice, deviceVoiceUri, voices, setVoice, setDeviceVoice, speak } = useVoice();
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useFocusTrap(dialogRef);
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
@@ -70,6 +73,8 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
             transition={{ duration: 0.18 }}
         >
             <motion.div
+                ref={dialogRef}
+                tabIndex={-1}
                 role="dialog"
                 aria-modal="true"
                 aria-label={t.settings}
